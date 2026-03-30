@@ -1,0 +1,314 @@
+-- Mohsen Gouda _ jazwan 27 | THE FINAL ULTIMATE SCRIPT (ALL 7 QUALITIES)
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+local RunService = game:GetService("RunService")
+local Terrain = workspace:FindFirstChildOfClass("Terrain")
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "GoudaPerfectTiming"
+ScreenGui.Parent = game.CoreGui
+ScreenGui.IgnoreGuiInset = true
+
+-- [ زر الدائرة الجانبي الجديد ]
+local SideLogo = Instance.new("ImageButton", ScreenGui)
+SideLogo.Name = "GhazwanLogo"
+SideLogo.Size = UDim2.new(0, 50, 0, 50)
+SideLogo.Position = UDim2.new(0, 10, 0.5, -25)
+SideLogo.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+SideLogo.Image = "rbxassetid://79800588917778"
+SideLogo.ZIndex = 2000
+Instance.new("UICorner", SideLogo).CornerRadius = UDim.new(1, 0)
+local LogoStroke = Instance.new("UIStroke", SideLogo); LogoStroke.Thickness = 2; LogoStroke.Color = Color3.fromRGB(255, 215, 100)
+
+-- [ متغيرات التحكم العامة ]
+local SnowConnection = nil
+local RainConnection = nil
+local SnowLoopActive = false
+local RainLoopActive = false
+local CloudsActive = false
+local MoonFixActive = false
+local OilFixActive = false
+
+-- [ أخذ لقطة للأصل ]
+local OriginalSettings = {
+    ClockTime = Lighting.ClockTime,
+    Brightness = Lighting.Brightness,
+    Ambient = Lighting.Ambient,
+    OutdoorAmbient = Lighting.OutdoorAmbient,
+    GlobalShadows = Lighting.GlobalShadows,
+    ShadowSoftness = Lighting.ShadowSoftness,
+    ExposureCompensation = Lighting.ExposureCompensation,
+    Technology = Lighting.Technology,
+    EnvironmentDiffuseScale = Lighting.EnvironmentDiffuseScale,
+    EnvironmentSpecularScale = Lighting.EnvironmentSpecularScale,
+    FogEnd = Lighting.FogEnd,
+    FogStart = Lighting.FogStart,
+    FogColor = Lighting.FogColor,
+    GeographicLatitude = Lighting.GeographicLatitude
+}
+
+local OriginalChildren = {}
+for _, child in pairs(Lighting:GetChildren()) do
+    if child:IsA("Sky") or child:IsA("Atmosphere") or child:IsA("PostEffect") then
+        table.insert(OriginalChildren, child:Clone())
+    end
+end
+
+local originalMaterials = {}
+for _, part in pairs(workspace:GetDescendants()) do
+    if part:IsA("BasePart") then
+        originalMaterials[part] = {part.Material, part.Reflectance}
+    end
+end
+
+local function ResetLighting()
+    SnowLoopActive = false
+    RainLoopActive = false
+    CloudsActive = false
+    MoonFixActive = false
+    OilFixActive = false
+    
+    if SnowConnection then SnowConnection:Disconnect(); SnowConnection = nil end
+    if RainConnection then RainConnection:Disconnect(); RainConnection = nil end
+    
+    local snowFolder = workspace:FindFirstChild("SnowSystem")
+    if snowFolder then snowFolder:Destroy() end
+    local rainFolder = workspace:FindFirstChild("GhazwanRain")
+    if rainFolder then rainFolder:Destroy() end
+    
+    local clouds = Terrain:FindFirstChildOfClass("Clouds")
+    if clouds then clouds:Destroy() end
+    
+    for part, data in pairs(originalMaterials) do
+        if part and part.Parent then
+            part.Material = data[1]
+            part.Reflectance = data[2]
+        end
+    end
+
+    for _, effect in pairs(Camera:GetChildren()) do if effect:IsA("PostEffect") then effect:Destroy() end end
+    for _, child in pairs(Lighting:GetChildren()) do if child:IsA("PostEffect") or child:IsA("Sky") or child:IsA("Atmosphere") then child:Destroy() end end
+
+    for setting, value in pairs(OriginalSettings) do pcall(function() Lighting[setting] = value end) end
+    for _, originalChild in pairs(OriginalChildren) do originalChild:Clone().Parent = Lighting end
+
+    local finalBlur = Lighting:FindFirstChildOfClass("BlurEffect") or Camera:FindFirstChildOfClass("BlurEffect")
+    if finalBlur then finalBlur:Destroy() end
+end
+
+-- [ الجودة رقم 1 ]
+_G.Quality1 = function()
+    ResetLighting()
+    Lighting.GlobalShadows = true; Lighting.ShadowSoftness = 0; pcall(function() Lighting.Technology = Enum.Technology.Voxel end)
+    Lighting.ClockTime = 17.5; Lighting.Brightness = 3; Lighting.ExposureCompensation = 0.5
+    Lighting.Ambient = Color3.fromRGB(100, 80, 60); Lighting.OutdoorAmbient = Color3.fromRGB(80, 60, 40)
+    local CC = Instance.new("ColorCorrectionEffect", Lighting); CC.Contrast = 0.5; CC.Saturation = 0.1; CC.TintColor = Color3.fromRGB(160, 130, 100)
+    local Atmosphere = Instance.new("Atmosphere", Lighting); Atmosphere.Density = 0.005; Atmosphere.Haze = 4
+    local Sky = Instance.new("Sky", Lighting); Sky.StarCount = 10000
+end
+
+-- [ الجودة رقم 2 - سكربت الثلج ]
+_G.Quality2 = function()
+    ResetLighting()
+    local clouds = Instance.new("Clouds", Terrain); clouds.Density = 0.9; clouds.Cover = 1.0; clouds.Color = Color3.fromRGB(255, 255, 255)
+    CloudsActive = true
+    task.spawn(function() while CloudsActive do clouds.Cover = 0.95 + (math.sin(tick() * 0.2) * 0.05) task.wait(0.5) end end)
+    Lighting.ClockTime = 12; Lighting.Brightness = 3; Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 180)
+    local bloom = Instance.new("BloomEffect", Lighting); bloom.Intensity = 1; bloom.Size = 24; bloom.Threshold = 0.9
+    local snowFolder = Instance.new("Folder", workspace); snowFolder.Name = "SnowSystem"
+    SnowLoopActive = true
+    SnowConnection = RunService.RenderStepped:Connect(function()
+        local char = LocalPlayer.Character; local root = char and char:FindFirstChild("HumanoidRootPart")
+        if root and SnowLoopActive then
+            for i = 1, 2 do
+                local flake = Instance.new("Part", snowFolder); flake.Size = Vector3.new(0.3, 0.3, 0.3); flake.Color = Color3.fromRGB(255, 255, 255); flake.Material = Enum.Material.Neon; flake.CanCollide = false; flake.Anchored = true
+                flake.Position = root.Position + Vector3.new(math.random(-150, 150), 70, math.random(-150, 150))
+                task.spawn(function() for j = 1, 80 do if flake.Parent then flake.CFrame *= CFrame.new(0, -1.2, 0) task.wait() end end flake:Destroy() end)
+            end
+        end
+    end)
+    task.spawn(function() while SnowLoopActive do local char = LocalPlayer.Character; local root = char and char:FindFirstChild("HumanoidRootPart") if root then for i=1,2 do local startPos = root.Position + Vector3.new(math.random(-130, 130), 20, math.random(-130, 130)); local res = workspace:Raycast(startPos, Vector3.new(0,-100,0), RaycastParams.new()); if res and res.Instance.CanCollide then local pile = Instance.new("Part", snowFolder); pile.Size = Vector3.new(math.random(6, 12), 0.1, math.random(6, 12)); pile.Color = Color3.fromRGB(255, 255, 255); pile.Material = Enum.Material.Snow; pile.Anchored = true; pile.CanCollide = false; pile.Position = res.Position + Vector3.new(0, 0.06, 0); task.delay(25, function() if pile then for alpha = 0, 1, 0.1 do if pile and pile.Parent then pile.Transparency = alpha task.wait(0.05) end end if pile then pile:Destroy() end end end) end end end task.wait(0.15) end end)
+end
+
+-- [ الجودة رقم 3 - سكربت الزيت ]
+_G.Quality3 = function()
+    ResetLighting()
+    Lighting.ShadowSoftness = 0; Lighting.GlobalShadows = true; pcall(function() Lighting.Technology = Enum.Technology.Future end)
+    local cc = Instance.new("ColorCorrectionEffect", Lighting); cc.Contrast = 0.4; cc.Brightness = 0.1; cc.Saturation = 0.2
+    for _, object in pairs(workspace:GetDescendants()) do if object:IsA("BasePart") then object.Material = Enum.Material.Plastic; object.Reflectance = 0.25 end end
+    Lighting.Brightness = 2.5; Lighting.OutdoorAmbient = Color3.fromRGB(30, 30, 30); Lighting.Ambient = Color3.fromRGB(20, 20, 20); Lighting.ClockTime = 16
+    Lighting.FogEnd = 999999; if Lighting:FindFirstChildOfClass("Atmosphere") then Lighting:FindFirstChildOfClass("Atmosphere"):Destroy() end
+end
+
+-- [ الجودة رقم 4 - سكربت المطر والحدة ]
+_G.Quality4 = function()
+    ResetLighting()
+    MoonFixActive = true
+    task.spawn(function() while MoonFixActive do Lighting.ClockTime = 0; Lighting.GeographicLatitude = 90; task.wait(0.5) end end)
+    local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky", Lighting)
+    sky.MoonAngularSize = 100; sky.StarCount = 3000
+    local clouds = Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds", Terrain)
+    clouds.Cover = 0.8; clouds.Density = 0.7; clouds.Color = Color3.fromRGB(100, 100, 120)
+    local ColorCorr = Instance.new("ColorCorrectionEffect", Lighting)
+    ColorCorr.Contrast = 0.6; ColorCorr.Saturation = 0.2; ColorCorr.Brightness = 0.05
+    Lighting.GlobalShadows = true; Lighting.ShadowSoftness = 0; Lighting.Brightness = 2
+    local rainFolder = Instance.new("Folder", workspace); rainFolder.Name = "GhazwanRain"
+    RainLoopActive = true
+    RainConnection = RunService.RenderStepped:Connect(function()
+        local char = LocalPlayer.Character; local root = char and char:FindFirstChild("HumanoidRootPart")
+        if root and RainLoopActive then
+            for i = 1, 10 do
+                local drop = Instance.new("Part", rainFolder); drop.Size = Vector3.new(0.04, 4, 0.04); drop.Color = Color3.fromRGB(220, 235, 255); drop.Transparency = 0.6; drop.CanCollide = false; drop.Anchored = true; drop.Material = Enum.Material.Neon
+                drop.Position = root.Position + Vector3.new(math.random(-130, 130), 60, math.random(-130, 130))
+                task.spawn(function() for j = 1, 25 do if drop.Parent then drop.CFrame *= CFrame.new(0, -4.5, 0) task.wait() end end drop:Destroy() end)
+            end
+        end
+    end)
+    Lighting.FogEnd = 2000; Lighting.FogStart = 300; Lighting.FogColor = Color3.fromRGB(20, 20, 30)
+end
+
+-- [ الجودة رقم 5 - سكربت الحدة الزيتية اللامعة ]
+_G.Quality5 = function()
+    ResetLighting()
+    print("-------------------------------")
+    print("تفعيل الحدّة الزيتية اللامعة (Sharp Oil Look)")
+    print("-------------------------------")
+    local function ApplySharpOilEffect()
+        local oldBlur = Lighting:FindFirstChild("OilBlur")
+        if oldBlur then oldBlur.Size = 1 end
+        local ColorCorr = Instance.new("ColorCorrectionEffect", Lighting)
+        ColorCorr.TintColor = Color3.fromRGB(180, 150, 255); ColorCorr.Saturation = 0.7; ColorCorr.Contrast = 0.8; ColorCorr.Brightness = 0.1
+        local DOF = Instance.new("DepthOfFieldEffect", Lighting)
+        DOF.FarIntensity = 0.8; DOF.FocusDistance = 10; DOF.InFocusRadius = 50
+    end
+    OilFixActive = true
+    task.spawn(function() while OilFixActive do Lighting.ClockTime = 0; Lighting.GeographicLatitude = 90; task.wait(0.1) end end)
+    local sky = Instance.new("Sky", Lighting); sky.MoonAngularSize = 100; sky.StarCount = 6000; sky.CelestialBodiesShown = true
+    local Bloom = Instance.new("BloomEffect", Lighting); Bloom.Intensity = 2.5; Bloom.Size = 15; Bloom.Threshold = 0.9
+    ApplySharpOilEffect()
+end
+
+-- [ الجودة رقم 6 - 16K CLEAR SKY ]
+_G.Quality6 = function()
+    ResetLighting()
+    local function ClearSkyEffects()
+        local effects = {"BloomEffect", "BlurEffect", "SunRaysEffect", "Atmosphere", "Sky"}
+        for _, effectType in pairs(effects) do
+            local effect = Lighting:FindFirstChildOfClass(effectType)
+            if effect then effect:Destroy() end
+        end
+    end
+    ClearSkyEffects()
+    Lighting.ClockTime = 14; Lighting.Brightness = 1; Lighting.OutdoorAmbient = Color3.fromRGB(120, 120, 120); Lighting.ExposureCompensation = 0
+    local CC = Lighting:FindFirstChild("GhazwanSharp") or Instance.new("ColorCorrectionEffect", Lighting)
+    CC.Name = "GhazwanSharp"; CC.Contrast = 0.5; CC.Saturation = 0.3; CC.TintColor = Color3.fromRGB(255, 255, 255)
+    Lighting.GlobalShadows = true; Lighting.ShadowSoftness = 0 
+    pcall(function() settings().Rendering.QualityLevel = 21; settings().Rendering.MeshPartDetailLevel = 2 end)
+    print("تم حذف مؤثرات السماء وتفعيل الـ 16K للأرض! | GHAZWAN")
+end
+
+-- [ الجودة رقم 7 - لمسة ظلام هادئة (سكربتك الجديد) ]
+_G.Quality7 = function()
+    ResetLighting()
+    -- إعدادات السماء والجو العام
+    Lighting.ClockTime = 0 -- وقت منتصف الليل لهدوء تام
+    Lighting.Brightness = 2
+    Lighting.Ambient = Color3.fromRGB(30, 30, 45) -- إضاءة محيطة تميل للأزرق الداكن
+    Lighting.OutdoorAmbient = Color3.fromRGB(20, 20, 35)
+    Lighting.ExposureCompensation = 0.1
+    Lighting.GlobalShadows = true
+
+    -- إضافة تأثير الـ Bloom (توهج ناعم)
+    local bloom = Instance.new("BloomEffect", Lighting)
+    bloom.Intensity = 0.4
+    bloom.Size = 18
+    bloom.Threshold = 0.8
+
+    -- إضافة تأثير تصحيح الألوان (Color Correction) لراحة العين
+    local colorCorrection = Instance.new("ColorCorrectionEffect", Lighting)
+    colorCorrection.Brightness = 0.05
+    colorCorrection.Contrast = 0.15
+    colorCorrection.Saturation = 0.1 -- تقليل التشبع قليلاً لإعطاء مظهر سينمائي
+    colorCorrection.TintColor = Color3.fromRGB(240, 245, 255) -- لمسة باردة خفيفة
+
+    -- إضافة تأثير الـ SunRays (أشعة النجوم/القمر)
+    local sunRays = Instance.new("SunRaysEffect", Lighting)
+    sunRays.Intensity = 0.05
+    sunRays.Spread = 1
+
+    -- تأثير الضباب ليعطي عمق وراحة نفسية (Atmosphere)
+    local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere", Lighting)
+    atmosphere.Density = 0.25
+    atmosphere.Offset = 0.2
+    atmosphere.Color = Color3.fromRGB(150, 160, 180)
+    atmosphere.Decay = Color3.fromRGB(80, 90, 110)
+    atmosphere.Glare = 0.3
+    atmosphere.Haze = 0.5
+
+    print("تم تفعيل مود الجودة العالية والظلام الهادئ بنجاح!")
+end
+
+-- [ تصميم الواجهة ]
+local BlendedSequence = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(5, 5, 5)),         
+    ColorSequenceKeypoint.new(0.3, Color3.fromRGB(150, 110, 40)),  
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 240, 180)), 
+    ColorSequenceKeypoint.new(0.7, Color3.fromRGB(150, 110, 40)),  
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 5, 5))          
+})
+
+local Flash = Instance.new("Frame", ScreenGui); Flash.Size = UDim2.new(1, 0, 1, 0); Flash.BackgroundTransparency = 1; Flash.ZIndex = 100
+local FlashGrad = Instance.new("UIGradient", Flash); FlashGrad.Color = BlendedSequence
+local InfoFrame = Instance.new("Frame", ScreenGui); InfoFrame.Size = UDim2.new(1, 0, 1, 0); InfoFrame.BackgroundTransparency = 1; InfoFrame.ZIndex = 1000 
+local WelcomeLabel = Instance.new("TextLabel", InfoFrame); WelcomeLabel.Size = UDim2.new(1, 0, 0, 50); WelcomeLabel.Position = UDim2.new(0, 0, 0.3, 0); WelcomeLabel.BackgroundTransparency = 1; WelcomeLabel.Text = "Good morning, " .. LocalPlayer.Name; WelcomeLabel.TextColor3 = Color3.fromRGB(255, 255, 255); WelcomeLabel.Font = Enum.Font.GothamBold; WelcomeLabel.TextSize = 28; WelcomeLabel.TextTransparency = 1; WelcomeLabel.ZIndex = 1001
+local ContactLabel = Instance.new("TextLabel", InfoFrame); ContactLabel.Size = UDim2.new(1, 0, 0, 30); ContactLabel.Position = UDim2.new(0, 0, 0.4, 0); ContactLabel.BackgroundTransparency = 1; ContactLabel.Text = "Contact links with the developer [GHAZWAN] 👇"; ContactLabel.TextColor3 = Color3.fromRGB(255, 215, 100); ContactLabel.Font = Enum.Font.Gotham; ContactLabel.TextSize = 20; ContactLabel.TextTransparency = 1; ContactLabel.ZIndex = 1001
+local LinksLabel = Instance.new("TextLabel", InfoFrame); LinksLabel.Size = UDim2.new(1, 0, 0, 150); LinksLabel.Position = UDim2.new(0, 0, 0.52, 0); LinksLabel.BackgroundTransparency = 1; LinksLabel.Text = "YouTube: @time675-t9p\nTikTok: @jazwan27\nTelegram: @jazwan27"; LinksLabel.TextColor3 = Color3.fromRGB(255, 255, 255); LinksLabel.Font = Enum.Font.GothamBold; LinksLabel.TextSize = 24; LinksLabel.TextTransparency = 1; LinksLabel.LineHeight = 1.5; LinksLabel.ZIndex = 1001
+local Beam = Instance.new("Frame", ScreenGui); Beam.Size = UDim2.new(0, 4, 0, 0); Beam.Position = UDim2.new(0.5, -2, 0.5, 0); Beam.ZIndex = 500; local BeamGrad = Instance.new("UIGradient", Beam); BeamGrad.Color = BlendedSequence
+local MainFrame = Instance.new("Frame", ScreenGui); MainFrame.Size = UDim2.new(0, 480, 0, 300); MainFrame.Position = UDim2.new(0.5, -240, 0.5, -150); MainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255); MainFrame.BackgroundTransparency = 1; MainFrame.ClipsDescendants = true; MainFrame.ZIndex = 10; Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 20)
+local MainGrad = Instance.new("UIGradient", MainFrame); MainGrad.Color = BlendedSequence
+local MainStroke = Instance.new("UIStroke", MainFrame); MainStroke.Thickness = 3; MainStroke.Transparency = 1; local StrokeGrad = Instance.new("UIGradient", MainStroke); StrokeGrad.Color = BlendedSequence
+
+local Title = Instance.new("TextLabel"); Title.Name = "MainTitle"; Title.Size = UDim2.new(1, 0, 0, 60); Title.Position = UDim2.new(0, 0, 0, 5); Title.BackgroundTransparency = 1; Title.Text = "Mohsen Gouda _ jazwan 27"; Title.Font = Enum.Font.GothamBold; Title.TextSize = 24; Title.TextColor3 = Color3.fromRGB(255, 255, 255); Title.TextTransparency = 1; Title.ZIndex = 20
+local TitleStroke = Instance.new("UIStroke", Title); TitleStroke.Thickness = 2; TitleStroke.Color = Color3.fromRGB(0, 0, 0); TitleStroke.Transparency = 1
+local TitleGrad = Instance.new("UIGradient", Title); TitleGrad.Color = BlendedSequence
+
+local Scroll = Instance.new("ScrollingFrame", MainFrame); Scroll.Size = UDim2.new(0.9, 0, 0.6, 0); Scroll.Position = UDim2.new(0.05, 0, 0.3, 0); Scroll.BackgroundTransparency = 1; Scroll.CanvasSize = UDim2.new(0, 0, 2, 0); Scroll.ScrollBarThickness = 0; Scroll.Visible = false; Scroll.ZIndex = 15
+local Layout = Instance.new("UIListLayout", Scroll); Layout.Padding = UDim.new(0, 10); Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+local AllGradients = {MainGrad, TitleGrad, StrokeGrad, FlashGrad, BeamGrad}
+
+for i = 1, 7 do
+    local Container = Instance.new("Frame", Scroll); Container.Size = UDim2.new(1, 0, 0, 45); Container.BackgroundTransparency = 1
+    local OnBtn = Instance.new("TextButton", Container); OnBtn.Size = UDim2.new(0.7, -5, 1, 0); OnBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255); OnBtn.Text = ""; OnBtn.ZIndex = 20; Instance.new("UICorner", OnBtn)
+    local BtnLabel = Instance.new("TextLabel", OnBtn); BtnLabel.Size = UDim2.new(1, 0, 1, 0); BtnLabel.BackgroundTransparency = 1; BtnLabel.Text = "Quality number " .. i; BtnLabel.TextColor3 = Color3.fromRGB(255, 255, 255); BtnLabel.Font = Enum.Font.GothamBold; BtnLabel.TextSize = 16; BtnLabel.ZIndex = 25
+    local BtnGrad = Instance.new("UIGradient", OnBtn); BtnGrad.Color = BlendedSequence; table.insert(AllGradients, BtnGrad)
+    local OffBtn = Instance.new("TextButton", Container); OffBtn.Size = UDim2.new(0.28, 0, 1, 0); OffBtn.Position = UDim2.new(0.72, 0, 0, 0); OffBtn.BackgroundColor3 = Color3.fromRGB(20, 20, 20); OffBtn.Text = "OFF"; OffBtn.TextColor3 = Color3.fromRGB(255, 80, 80); OffBtn.Font = Enum.Font.GothamBold; OffBtn.ZIndex = 20; Instance.new("UICorner", OffBtn)
+    OnBtn.MouseButton1Click:Connect(function() if _G["Quality"..i] then _G["Quality"..i]() end end)
+    OffBtn.MouseButton1Click:Connect(function() ResetLighting() end)
+end
+
+task.spawn(function()
+    while true do
+        local info = TweenInfo.new(2, Enum.EasingStyle.Linear)
+        for _, grad in pairs(AllGradients) do if grad and grad.Parent then TweenService:Create(grad, info, {Offset = Vector2.new(1, 1)}):Play() end end
+        task.wait(2)
+        for _, grad in pairs(AllGradients) do if grad and grad.Parent then grad.Offset = Vector2.new(-1, -1) end end
+    end
+end)
+
+task.spawn(function()
+    local t1 = TweenService:Create(Beam, TweenInfo.new(1.2, Enum.EasingStyle.Quart), {Size = UDim2.new(0, 4, 0, 300), Position = UDim2.new(0.5, -2, 0.5, -150)}); t1:Play(); t1.Completed:Wait() 
+    local t2 = TweenService:Create(Beam, TweenInfo.new(1, Enum.EasingStyle.Quart), {Size = UDim2.new(0, 480, 0, 4), Position = UDim2.new(0.5, -240, 0.5, -2)}); t2:Play(); t2.Completed:Wait() 
+    Flash.BackgroundTransparency = 0; TweenService:Create(WelcomeLabel, TweenInfo.new(0.5), {TextTransparency = 0}):Play(); TweenService:Create(ContactLabel, TweenInfo.new(0.5), {TextTransparency = 0}):Play(); TweenService:Create(LinksLabel, TweenInfo.new(0.5), {TextTransparency = 0}):Play()
+    task.wait(6); TweenService:Create(WelcomeLabel, TweenInfo.new(0.5), {TextTransparency = 1}):Play(); TweenService:Create(ContactLabel, TweenInfo.new(0.5), {TextTransparency = 1}):Play(); TweenService:Create(LinksLabel, TweenInfo.new(0.5), {TextTransparency = 1}):Play()
+    Beam:Destroy(); TweenService:Create(Flash, TweenInfo.new(1.2, Enum.EasingStyle.Quart), {BackgroundTransparency = 1}):Play()
+    Title.Parent = MainFrame; Scroll.Visible = true; MainFrame.BackgroundTransparency = 0.1; TweenService:Create(MainStroke, TweenInfo.new(1), {Transparency = 0}):Play(); TweenService:Create(Title, TweenInfo.new(1), {TextTransparency = 0}):Play(); TweenService:Create(TitleStroke, TweenInfo.new(1), {Transparency = 0.3}):Play()
+    local hoverInfo = TweenInfo.new(3, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true); TweenService:Create(MainFrame, hoverInfo, {Position = UDim2.new(0.5, -240, 0.5, -140)}):Play()
+end)
+
+-- وظيفة زر الدائرة لإظهار وإخفاء السكربت
+SideLogo.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+end)
